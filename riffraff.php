@@ -5,13 +5,13 @@
  * @package       RIFFRAFF
  * @author        Robert Joosten
  * @license       GPLv2
- * @version       202605140640
+ * @version       202605140652 
  *
  * @wordpress-plugin
  * Plugin Name:   Robert Forbids Riffraff
  * Plugin URI:    https://codeberg.org/robertj/riffraff
  * Description:   Lightweight WordPress hardening plugin. Blocks user enumeration, hides version info, disables directory listing warnings, disables XML-RPC, and more — all configurable via the admin panel.
- * Version:       202605140640
+ * Version:       202605140652 
  * Author:        Robert Joosten
  * Text Domain:   riffraff
  * Domain Path:   /languages

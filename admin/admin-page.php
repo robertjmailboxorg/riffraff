@@ -316,7 +316,7 @@ function riffraff_render_admin_page(): void {
         <div class="riffraff-header">
             <span class="riffraff-shield">🛡️</span>
             <h1><?php esc_html_e( 'Robert Forbids Riffraff', 'riffraff' ); ?></h1>
-            <span class="riffraff-version">v202605140640</span>
+            <span class="riffraff-version">v202605140652</span>
         </div>
 
         <div class="riffraff-intro">
