@@ -11,6 +11,7 @@ add_action( 'admin_init', function() {
         'riffraff_settings_group',
         'riffraff_options',
         [
+            'type'              => 'array',
             'sanitize_callback' => 'riffraff_sanitize_options',
             'default'           => [],
         ]
@@ -18,23 +19,32 @@ add_action( 'admin_init', function() {
 } );
 
 function riffraff_sanitize_options( $input ): array {
-    $keys = [
-        'block_rest_users',
+    if ( ! is_array( $input ) || empty( $input ) ) {
+        return riffraff_get_options();
+    }
+
+    $checkbox_keys = [
+        'rest_users_enabled',
         'block_sitemap_users',
         'vague_login_error',
         'block_author_query',
         'clean_oembed',
         'disable_xmlrpc',
-        'block_rest_endpoints',
         'hide_wp_version',
         'hide_rest_index',
         'block_comment_emails',
     ];
 
     $output = [];
-    foreach ( $keys as $key ) {
+    foreach ( $checkbox_keys as $key ) {
         $output[ $key ] = ! empty( $input[ $key ] ) ? 1 : 0;
     }
+
+    $allowed_modes = [ 'auth', 'endpoint', 'both' ];
+    $output['rest_users_mode'] = in_array( $input['rest_users_mode'] ?? '', $allowed_modes, true )
+        ? $input['rest_users_mode']
+        : 'both';
+
     return $output;
 }
 
@@ -63,17 +73,18 @@ function riffraff_render_admin_page(): void {
 
     $groups = [
         'User enumeration' => [
-            'block_rest_users' => [
+            'rest_users_mode' => [
                 'label'       => __( 'Block REST API user endpoint', 'riffraff' ),
-                'description' => __( 'Prevents unauthenticated access to <code>/wp/v2/users</code> via the REST authentication layer. Stops tools from listing usernames through the API.', 'riffraff' ),
+                'description' => __( 'Controls how <code>/wp/v2/users</code> is blocked for unauthenticated visitors. <strong>Auth layer</strong> blocks access via the REST authentication filter. <strong>Remove routes</strong> unregisters the endpoints entirely. <strong>Both</strong> applies both methods for maximum coverage.', 'riffraff' ),
                 'risk'        => 'high',
                 'new'         => false,
-            ],
-            'block_rest_endpoints' => [
-                'label'       => __( 'Remove REST user endpoints entirely', 'riffraff' ),
-                'description' => __( 'Completely unregisters <code>/wp/v2/users</code> and <code>/wp/v2/users/{id}</code> for non-authenticated visitors. More thorough than the filter above — use both.', 'riffraff' ),
-                'risk'        => 'high',
-                'new'         => true,
+                'type'        => 'select',
+                'enabled_key' => 'rest_users_enabled',
+                'options'     => [
+                    'auth'     => __( 'Auth layer only', 'riffraff' ),
+                    'endpoint' => __( 'Remove routes only', 'riffraff' ),
+                    'both'     => __( 'Both (recommended)', 'riffraff' ),
+                ],
             ],
             'block_sitemap_users' => [
                 'label'       => __( 'Remove users from XML sitemap', 'riffraff' ),
@@ -312,6 +323,19 @@ function riffraff_render_admin_page(): void {
                 color: #2271b1;
             }
         </style>
+        <script>
+        document.addEventListener( 'DOMContentLoaded', function() {
+            document.querySelectorAll( 'select[data-controlled-by]' ).forEach( function( select ) {
+                var checkbox = document.getElementById( select.dataset.controlledBy );
+                if ( ! checkbox ) return;
+                function sync() {
+                    select.style.opacity       = checkbox.checked ? '1'    : '0.4';
+                    select.style.pointerEvents = checkbox.checked ? 'auto' : 'none';
+                }
+                checkbox.addEventListener( 'change', sync );
+            } );
+        } );
+        </script>
 
         <div class="riffraff-header">
             <span class="riffraff-shield">🛡️</span>
@@ -331,31 +355,67 @@ function riffraff_render_admin_page(): void {
                 <h3 class="riffraff-group-title"><?php echo esc_html( $group_label ); ?></h3>
                 <div class="riffraff-features">
                     <?php foreach ( $features as $key => $feature ) :
-                        $checked = ! empty( $options[ $key ] );
                         $risk    = $feature['risk'];
                         $badge   = $risk_labels[ $risk ];
+                        $is_select = ( $feature['type'] ?? 'checkbox' ) === 'select';
                     ?>
                     <div class="riffraff-feature">
+                        <?php if ( $is_select ) :
+                            $enabled_key = $feature['enabled_key'] ?? ( $key . '_enabled' );
+                            $is_enabled  = ! empty( $options[ $enabled_key ] );
+                        ?>
                         <div class="riffraff-toggle">
+                            <input type="hidden" name="riffraff_options[<?php echo esc_attr( $enabled_key ); ?>]" value="0" />
+                            <input
+                                type="checkbox"
+                                name="riffraff_options[<?php echo esc_attr( $enabled_key ); ?>]"
+                                id="riffraff_<?php echo esc_attr( $enabled_key ); ?>"
+                                value="1"
+                                <?php checked( $is_enabled ); ?>
+                            />
+                        </div>
+                        <div class="riffraff-feature-body">
+                            <label class="riffraff-feature-label" for="riffraff_<?php echo esc_attr( $enabled_key ); ?>">
+                                <?php echo wp_kses_post( $feature['label'] ); ?>
+                            </label>
+                            <div class="riffraff-feature-desc">
+                                <?php echo wp_kses_post( $feature['description'] ); ?>
+                            </div>
+                            <div style="margin-top:8px;">
+                                <select
+                                    name="riffraff_options[<?php echo esc_attr( $key ); ?>]"
+                                    id="riffraff_<?php echo esc_attr( $key ); ?>"
+                                    style="font-size:12px;opacity:<?php echo $is_enabled ? '1' : '0.4'; ?>;pointer-events:<?php echo $is_enabled ? 'auto' : 'none'; ?>"
+                                    data-controlled-by="riffraff_<?php echo esc_attr( $enabled_key ); ?>"
+                                >
+                                    <?php foreach ( $feature['options'] as $val => $label ) : ?>
+                                    <option value="<?php echo esc_attr( $val ); ?>" <?php selected( $options[ $key ] ?? 'both', $val ); ?>>
+                                        <?php echo esc_html( $label ); ?>
+                                    </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+                        <?php else : ?>
+                        <div class="riffraff-toggle">
+                            <input type="hidden" name="riffraff_options[<?php echo esc_attr( $key ); ?>]" value="0" />
                             <input
                                 type="checkbox"
                                 name="riffraff_options[<?php echo esc_attr( $key ); ?>]"
                                 id="riffraff_<?php echo esc_attr( $key ); ?>"
                                 value="1"
-                                <?php checked( $checked ); ?>
+                                <?php checked( ! empty( $options[ $key ] ) ); ?>
                             />
                         </div>
                         <div class="riffraff-feature-body">
                             <label class="riffraff-feature-label" for="riffraff_<?php echo esc_attr( $key ); ?>">
                                 <?php echo wp_kses_post( $feature['label'] ); ?>
-                                <?php if ( $feature['new'] ) : ?>
-                                    <span class="riffraff-new-badge">New</span>
-                                <?php endif; ?>
                             </label>
                             <div class="riffraff-feature-desc">
                                 <?php echo wp_kses_post( $feature['description'] ); ?>
                             </div>
                         </div>
+                        <?php endif; ?>
                         <div>
                             <span class="riffraff-badge">
                                 <?php echo esc_html( $badge['label'] ); ?>

@@ -32,14 +32,14 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 function riffraff_get_options(): array {
     $defaults = [
         // Original features
-        'block_rest_users'      => 1,
+        'rest_users_enabled'    => 1,
+        'rest_users_mode'       => 'both',
         'block_sitemap_users'   => 1,
         'vague_login_error'     => 1,
         'block_author_query'    => 1,
         'clean_oembed'          => 1,
         // New features
         'disable_xmlrpc'        => 1,
-        'block_rest_endpoints'  => 1,
         'hide_wp_version'       => 0,
         'hide_rest_index'       => 1,
         'block_comment_emails'  => 1,
@@ -55,10 +55,14 @@ function riffraff_option( string $key ): bool {
 }
 
 // ============================================================
-// ORIGINAL FEATURE: Block REST API /users for non-authenticated users
+// FEATURE: Block REST API /users endpoint for unauthenticated visitors
+// Mode: auth = authentication layer only, endpoint = unregister routes, both = both
 // ============================================================
 
-if ( riffraff_option( 'block_rest_users' ) ) {
+$rest_users_enabled = riffraff_option( 'rest_users_enabled' );
+$rest_users_mode    = riffraff_get_options()['rest_users_mode'] ?? 'both';
+
+if ( $rest_users_enabled && in_array( $rest_users_mode, [ 'auth', 'both' ], true ) ) {
     add_filter( 'rest_authentication_errors', function( $access ) {
         if ( is_user_logged_in() ) {
             return $access;
@@ -145,11 +149,9 @@ if ( riffraff_option( 'disable_xmlrpc' ) ) {
     add_filter( 'xmlrpc_enabled', '__return_false' );
 }
 
-// ============================================================
-// NEW FEATURE: Remove /wp/v2/users REST endpoints entirely
-// ============================================================
+// (endpoint mode handled above in rest_users_mode block)
 
-if ( riffraff_option( 'block_rest_endpoints' ) ) {
+if ( $rest_users_enabled && in_array( $rest_users_mode, [ 'endpoint', 'both' ], true ) ) {
     add_filter( 'rest_endpoints', function( $endpoints ) {
         if ( ! is_user_logged_in() ) {
             unset( $endpoints['/wp/v2/users'] );
