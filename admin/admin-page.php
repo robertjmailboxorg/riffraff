@@ -103,7 +103,7 @@ function riffraff_render_admin_page(): void {
             ],
             'hide_wp_version' => [
                 'label'       => __( 'Hide WordPress version number', 'riffraff' ),
-                'description' => __( 'Removes the version number from the <code>&lt;meta generator&gt;</code> tag, RSS feeds, and script/style query strings. Prevents attackers from targeting known vulnerabilities in specific versions.', 'riffraff' ),
+                'description' => __( 'Removes the WordPress version number from the <code>&lt;meta generator&gt;</code> tag, RSS feeds, and script and stylesheet URLs. This makes it harder for attackers to target known vulnerabilities in specific versions. Note: removing the version query string from scripts and stylesheets means browsers can no longer tell when a file has changed — visitors may see outdated CSS or JavaScript until they manually clear their cache. Only enable this if you know what you are doing.', 'riffraff' ),
                 'risk'        => 'medium',
                 'new'         => true,
             ],
@@ -316,7 +316,7 @@ function riffraff_render_admin_page(): void {
         <div class="riffraff-header">
             <span class="riffraff-shield">🛡️</span>
             <h1><?php esc_html_e( 'Robert Forbids Riffraff', 'riffraff' ); ?></h1>
-            <span class="riffraff-version">v202605140652</span>
+            <span class="riffraff-version">v202605171328</span>
         </div>
 
         <div class="riffraff-intro">
