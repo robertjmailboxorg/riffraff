@@ -5,7 +5,7 @@
  * @package       RIFFRAFF
  * @author        Robert Joosten
  * @license       GPLv2
- * @version       202605140652 
+ * @version       202605171328 
  *
  * @wordpress-plugin
  * Plugin Name:   Robert Forbids Riffraff
@@ -40,7 +40,7 @@ function riffraff_get_options(): array {
         // New features
         'disable_xmlrpc'        => 1,
         'block_rest_endpoints'  => 1,
-        'hide_wp_version'       => 1,
+        'hide_wp_version'       => 0,
         'hide_rest_index'       => 1,
         'block_comment_emails'  => 1,
     ];
